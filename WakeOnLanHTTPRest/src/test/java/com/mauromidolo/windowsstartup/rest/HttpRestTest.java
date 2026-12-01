@@ -1,66 +1,67 @@
 package com.mauromidolo.windowsstartup.rest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.mauromidolo.windowsstartup.wakeonlan.Manager;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.springframework.http.ResponseEntity;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+@ExtendWith(MockitoExtension.class)
+class HttpRestTest {
 
-@RunWith(org.mockito.junit.MockitoJUnitRunner.class)
-public class HttpRestTest {
     private static final String PASSWORD = "PASSWORD";
+    private static final String OK = "{\"Status\":\"OK\"}";
 
     @Mock
     private Manager manager;
-    private HttpRest httpRest;
+    private MockMvc mockMvc;
 
-    @Before
-    public void setUp() throws Exception {
-        httpRest = new HttpRest(manager);
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new HttpRest(manager)).build();
     }
 
     @Test
-    public void shouldReturnSuccessResponse() throws Exception {
-        ResponseEntity<Object> response = httpRest.checkServer();
-
-        assertEquals(200, response.getStatusCode().value());
-        assertEquals("{\"Status\":\"OK\"}", response.getBody());
+    void shouldReturnStatus() throws Exception {
+        mockMvc.perform(get("/command/status"))
+                .andExpect(status().isOk())
+                .andExpect(content().json(OK, true));
+        verifyNoInteractions(manager);
     }
 
     @Test
-    public void shouldProcessRequest() throws Exception {
-        ResponseEntity<Object> response = httpRest.startComputer(PASSWORD);
-
-        assertEquals(200, response.getStatusCode().value());
-        assertEquals("{\"Status\":\"OK\"}", response.getBody());
-
-        Mockito.verify(manager).sendWakeOnLanPackage(PASSWORD);
+    void shouldStartConfiguredComputer() throws Exception {
+        mockMvc.perform(get("/command/start/{password}", PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(content().json(OK, true));
+        verify(manager).sendWakeOnLanPackage(PASSWORD);
     }
 
     @Test
-    public void shouldExistAsNew() {
-        HttpRest httpRest = new HttpRest();
-        assertNotNull(httpRest);
+    void shouldStartGivenComputer() throws Exception {
+        mockMvc.perform(get("/command/start/{password}/{mac}", PASSWORD, "00:11:22:33:44:55"))
+                .andExpect(status().isOk())
+                .andExpect(content().json(OK, true));
+        verify(manager).sendWakeOnLanPackage(PASSWORD, "00:11:22:33:44:55");
     }
 
     @Test
-    public void shouldInit() {
-        HttpRest httpRest = new HttpRest();
-        httpRest.init();
-        assertNotNull(httpRest);
-    }
+    void shouldReturnBadRequestForInvalidMacAddress() throws Exception {
+        doThrow(new IllegalArgumentException("Invalid MAC address"))
+                .when(manager).sendWakeOnLanPackage(PASSWORD, "invalid");
 
-    @Test
-    public void shouldStartComputerWithPasswordAndMac() throws JsonProcessingException {
-        ResponseEntity<Object> response = httpRest.startComputer(PASSWORD, "00:00:00:00:00");
-        assertEquals(200, response.getStatusCode().value());
-        assertEquals("{\"Status\":\"OK\"}", response.getBody());
+        mockMvc.perform(get("/command/start/{password}/{mac}", PASSWORD, "invalid"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().json("{\"Status\":\"KO\",\"Error\":\"Invalid MAC address\"}", true));
     }
 }

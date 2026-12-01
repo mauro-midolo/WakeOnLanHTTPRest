@@ -1,0 +1,28 @@
+# systemd unit for WakeOnLanHTTPRest.
+# Installation (as root):
+#   useradd --system --home-dir /opt/wol --shell /usr/sbin/nologin wol
+#   mkdir -p /opt/wol && cp WakeOnLanHTTPRest.jar server.properties /opt/wol/ && chown -R wol:wol /opt/wol
+#   chmod 600 /opt/wol/server.properties
+#   cp wakeonlan.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now wakeonlan
+
+[Unit]
+Description=WakeOnLanHTTPRest - Wake on LAN HTTP REST service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wol
+Group=wol
+WorkingDirectory=/opt/wol
+ExecStart=/usr/bin/java -Xmx128M -jar /opt/wol/WakeOnLanHTTPRest.jar
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

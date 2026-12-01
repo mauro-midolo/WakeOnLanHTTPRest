@@ -1,10 +1,16 @@
 version: 2
 updates:
-  - package-ecosystem: "maven" 
+  - package-ecosystem: "maven"
     directory: "/WakeOnLanHTTPRest/"
     schedule:
-      interval: "daily"
-  - package-ecosystem: "github-actions" 
+      interval: "weekly"
+    groups:
+      maven-minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    groups:
+      github-actions:
+        patterns: ["*"]

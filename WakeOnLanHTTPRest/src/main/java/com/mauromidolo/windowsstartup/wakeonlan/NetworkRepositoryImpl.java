@@ -1,74 +1,63 @@
 package com.mauromidolo.windowsstartup.wakeonlan;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Repository;
+
 import java.io.IOException;
-import java.net.*;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
+@Repository
 public class NetworkRepositoryImpl implements NetworkRepository {
 
-    @Override
-    public void executeWOL(String macAddress, String broadCastIp) {
-        byte[] macBytes = getBytesForMacAddress(macAddress);
-        DatagramSocket socket = null;
-        try {
-            InetAddress address = InetAddress.getByName(broadCastIp);
-            DatagramPacket packet = new DatagramPacket(macBytes, macBytes.length, address, 9);
-            socket = new DatagramSocket();
-            socket.send(packet);
-        } catch (IOException ignored) {
-        } finally {
-            if (socket != null) {
-                socket.close();
-            }
-        }
+    private static final Logger LOGGER = LoggerFactory.getLogger(NetworkRepositoryImpl.class);
 
+    private final int port;
+
+    public NetworkRepositoryImpl(@Value("${wol.port:9}") int port) {
+        this.port = port;
     }
 
     @Override
-    public List<String> getBroadCastIps() {
+    public void sendMagicPacket(MacAddress macAddress, InetAddress broadcastAddress) throws IOException {
+        byte[] payload = macAddress.toMagicPacket();
+        DatagramPacket packet = new DatagramPacket(payload, payload.length, broadcastAddress, port);
+        try (DatagramSocket socket = new DatagramSocket()) {
+            socket.setBroadcast(true);
+            socket.send(packet);
+        }
+    }
+
+    @Override
+    public List<InetAddress> getBroadcastAddresses() {
         try {
             return Collections.list(NetworkInterface.getNetworkInterfaces()).stream()
-                    .filter(networkInterface -> {
-                        try {
-                            return !networkInterface.isLoopback() && networkInterface.isUp();
-                        } catch (SocketException e) {
-                            return false;
-                        }
-                    }).flatMap(networkInterface -> networkInterface.getInterfaceAddresses().stream())
-                    .filter(interfaceAddress -> interfaceAddress.getBroadcast() != null)
-                    .map(interfaceAddress -> interfaceAddress.getBroadcast().getHostAddress()).collect(Collectors.toList());
+                    .filter(NetworkRepositoryImpl::isActiveAndNotLoopback)
+                    .flatMap(networkInterface -> networkInterface.getInterfaceAddresses().stream())
+                    .map(InterfaceAddress::getBroadcast)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList();
         } catch (SocketException e) {
+            LOGGER.error("Unable to list the network interfaces", e);
             return List.of();
         }
     }
 
-    private byte[] getBytesForMacAddress(String macAddress) throws IllegalArgumentException {
-        byte[] macBytes = getMacBytes(macAddress);
-        byte[] bytes = new byte[6 + 16 * macBytes.length];
-        for (int i = 0; i < 6; i++) {
-            bytes[i] = (byte) 0xff;
-        }
-        for (int i = 6; i < bytes.length; i += macBytes.length) {
-            System.arraycopy(macBytes, 0, bytes, i, macBytes.length);
-        }
-        return bytes;
-    }
-
-    private byte[] getMacBytes(String macStr) throws IllegalArgumentException {
-        byte[] bytes = new byte[6];
-        String[] hex = macStr.split("([:\\-])");
-        if (hex.length != 6) {
-            throw new IllegalArgumentException("Invalid MAC address.");
-        }
+    private static boolean isActiveAndNotLoopback(NetworkInterface networkInterface) {
         try {
-            for (int i = 0; i < 6; i++) {
-                bytes[i] = (byte) Integer.parseInt(hex[i], 16);
-            }
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid MAC address.");
+            return networkInterface.isUp() && !networkInterface.isLoopback();
+        } catch (SocketException e) {
+            return false;
         }
-        return bytes;
     }
 }
