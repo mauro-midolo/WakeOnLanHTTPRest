@@ -67,8 +67,14 @@ mvn -f WakeOnLanHTTPRest verify
 The runnable jar (`WakeOnLanHTTPRest.jar`) and the distribution zip are created in `WakeOnLanHTTPRest/target/`.
 
 ### Release
-Push a tag `vX.Y.Z`: the GitHub Actions workflow builds the project with version `X.Y.Z` and publishes a GitHub Release
-with the jar and the distribution zip.
+Releases are automatic: every push on `master` runs the build and all the tests and, only if they pass,
+publishes a new GitHub Release (tag `vX.Y.Z`) with the jar and the distribution zip.
+Other branches and pull requests only run the build and the tests.
+
+The version is computed by [`.github/scripts/next-version.sh`](.github/scripts/next-version.sh):
+* by default the patch number of the latest release is increased (e.g. `2.4.1` → `2.4.2`);
+* to release a new minor or major version, change the version in `WakeOnLanHTTPRest/pom.xml`
+  (e.g. `2.5.0-SNAPSHOT` → next release `2.5.0`).
 
 ## Support the project with a donation
 This project is open source and free, but if you want to support us and help us continue to maintain and improve it, you can make a donation through PayPal.
