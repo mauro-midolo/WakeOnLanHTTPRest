@@ -50,4 +50,22 @@ class MacAddressTest {
                 .hasSameHashCodeAs(MacAddress.parse("00-11-22-33-44-55"))
                 .isNotEqualTo(MacAddress.parse("00:11:22:33:44:56"));
     }
+
+    @Test
+    void shouldBeEqualOnlyToMacAddresses() {
+        MacAddress macAddress = MacAddress.parse("00:11:22:33:44:55");
+
+        assertThat(macAddress.equals(macAddress)).isTrue();
+        assertThat(macAddress.equals("00:11:22:33:44:55")).isFalse();
+        assertThat(macAddress.equals(null)).isFalse();
+    }
+
+    @Test
+    void shouldNotExposeInternalBytes() {
+        MacAddress macAddress = MacAddress.parse("00:11:22:33:44:55");
+
+        macAddress.toBytes()[0] = 0x7f;
+
+        assertThat(macAddress.toBytes()[0]).isZero();
+    }
 }

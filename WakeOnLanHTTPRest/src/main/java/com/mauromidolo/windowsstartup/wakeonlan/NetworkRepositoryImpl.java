@@ -2,6 +2,7 @@ package com.mauromidolo.windowsstartup.wakeonlan;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
@@ -21,10 +22,25 @@ public class NetworkRepositoryImpl implements NetworkRepository {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NetworkRepositoryImpl.class);
 
-    private final int port;
+    /**
+     * Source of the network interfaces of the machine, replaceable in tests.
+     */
+    @FunctionalInterface
+    interface NetworkInterfaces {
+        List<NetworkInterface> list() throws SocketException;
+    }
 
+    private final int port;
+    private final NetworkInterfaces networkInterfaces;
+
+    @Autowired
     public NetworkRepositoryImpl(@Value("${wol.port:9}") int port) {
+        this(port, () -> Collections.list(NetworkInterface.getNetworkInterfaces()));
+    }
+
+    NetworkRepositoryImpl(int port, NetworkInterfaces networkInterfaces) {
         this.port = port;
+        this.networkInterfaces = networkInterfaces;
     }
 
     @Override
@@ -40,7 +56,7 @@ public class NetworkRepositoryImpl implements NetworkRepository {
     @Override
     public List<InetAddress> getBroadcastAddresses() {
         try {
-            return Collections.list(NetworkInterface.getNetworkInterfaces()).stream()
+            return networkInterfaces.list().stream()
                     .filter(NetworkRepositoryImpl::isActiveAndNotLoopback)
                     .flatMap(networkInterface -> networkInterface.getInterfaceAddresses().stream())
                     .map(InterfaceAddress::getBroadcast)

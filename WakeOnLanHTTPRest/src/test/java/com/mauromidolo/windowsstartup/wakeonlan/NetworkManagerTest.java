@@ -53,6 +53,9 @@ class NetworkManagerTest {
         manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage("wrong", OTHER_MAC_ADDRESS);
         manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage(null, OTHER_MAC_ADDRESS);
         manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage("", OTHER_MAC_ADDRESS);
+        manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage(PASSWORD + "x", OTHER_MAC_ADDRESS);
+        manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage(PASSWORD.substring(1), OTHER_MAC_ADDRESS);
+        manager(MAC_ADDRESS, PASSWORD).sendWakeOnLanPackage(PASSWORD.toLowerCase(), OTHER_MAC_ADDRESS);
 
         verifyNoInteractions(networkRepository);
     }
