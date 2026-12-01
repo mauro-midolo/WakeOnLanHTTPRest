@@ -60,16 +60,6 @@ If the MAC address is malformed it returns `400 Bad Request` with `{"Status":"KO
 * Change the default password and make `server.properties` readable only by the user running the service (`chmod 600 server.properties`).
 * Wrong password attempts are logged.
 
-## Release
-Releases are automatic: every push on `master` runs the build and all the tests and, only if they pass,
-publishes a new GitHub Release (tag `vX.Y.Z`) with the jar and the distribution zip.
-Other branches and pull requests only run the build and the tests.
-
-The version is computed by [`.github/scripts/next-version.sh`](.github/scripts/next-version.sh):
-* by default the patch number of the latest release is increased (e.g. `2.4.1` → `2.4.2`);
-* to release a new minor or major version, change the version in `WakeOnLanHTTPRest/pom.xml`
-  (e.g. `2.5.0-SNAPSHOT` → next release `2.5.0`).
-
 ## Support the project with a donation
 This project is open source and free, but if you want to support us and help us continue to maintain and improve it, you can make a donation through PayPal.
 Any contribution, no matter how small, is greatly appreciated and will help us keep the project active and healthy. Thank you for your support!
