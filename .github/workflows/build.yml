@@ -24,11 +24,16 @@ jobs:
   build:
     name: Build, test and analyze
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # SonarQube Cloud secretless (OIDC) authentication
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+      # SonarQube Cloud analysis: pushes on master and pull_requests from this repository.
+      # Pull requests from forks and Dependabot cannot request an OIDC token.
+      RUN_SONAR: ${{ github.actor != 'dependabot[bot]' && ((github.event_name == 'push' && github.ref == 'refs/heads/master') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,12 +66,26 @@ jobs:
           token: ${{ env.CODECOV_TOKEN }}
           files: ./WakeOnLanHTTPRest/target/site/jacoco/jacoco.xml
 
-      # Secrets are not available to pull requests from forks and Dependabot: the analysis is skipped there
-      - name: SonarCloud analysis
-        if: env.SONAR_TOKEN != ''
-        continue-on-error: true # an analysis service outage or expired token must not block builds and releases
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Cache SonarQube packages
+        if: env.RUN_SONAR == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      # Exchanges the GitHub OIDC token for a short-lived SonarQube Cloud token, exported as SONAR_TOKEN:
+      # no secret to store or renew
+      - name: SonarQube Cloud authentication
+        id: sonar-auth
+        if: env.RUN_SONAR == 'true'
+        continue-on-error: true # an analysis service problem must not block builds and releases
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+
+      # sonar.organization and sonar.projectKey are set in the pom
+      - name: SonarQube Cloud analysis
+        if: env.RUN_SONAR == 'true' && steps.sonar-auth.outcome == 'success'
+        continue-on-error: true
         run: mvn -B -ntp -f WakeOnLanHTTPRest org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
 
       - name: Upload distribution
