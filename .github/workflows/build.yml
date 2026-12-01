@@ -1,9 +1,10 @@
 name: Build
 
+# - every branch and pull request: build and tests
+# - every push on master: build and tests and, if they pass, a new GitHub Release
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -13,19 +14,25 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  # On master every push must produce its release: runs are queued, never cancelled
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+env:
+  IS_RELEASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
 jobs:
   build:
     name: Build, test and analyze
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # full history for SonarCloud blame information
+          fetch-depth: 0 # full history and tags: needed by SonarCloud and by the release version
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -34,9 +41,15 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Set release version from tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: mvn -B -ntp -f WakeOnLanHTTPRest versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DgenerateBackupPoms=false
+      - name: Set release version
+        id: version
+        if: env.IS_RELEASE == 'true'
+        run: |
+          POM_VERSION=$(mvn -B -ntp -q -f WakeOnLanHTTPRest help:evaluate -Dexpression=project.version -DforceStdout)
+          VERSION=$(.github/scripts/next-version.sh "$POM_VERSION")
+          echo "Release version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mvn -B -ntp -q -f WakeOnLanHTTPRest versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
 
       - name: Build and test
         run: mvn -B -ntp -f WakeOnLanHTTPRest verify
@@ -67,7 +80,8 @@ jobs:
 
   release:
     name: GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Runs only if the build and all the tests passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -78,11 +92,13 @@ jobs:
           name: distribution
           path: dist
 
-      - name: Create release
+      - name: Create release v${{ needs.build.outputs.version }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/*
+          gh release create "v$VERSION" dist/*
           --repo "$GITHUB_REPOSITORY"
-          --title "$GITHUB_REF_NAME"
+          --target "$GITHUB_SHA"
+          --title "v$VERSION"
           --generate-notes
