@@ -51,6 +51,7 @@ jobs:
       # Secrets are not available to pull requests from forks and Dependabot: the analysis is skipped there
       - name: SonarCloud analysis
         if: env.SONAR_TOKEN != ''
+        continue-on-error: true # an analysis service outage or expired token must not block builds and releases
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: mvn -B -ntp -f WakeOnLanHTTPRest org.sonarsource.scanner.maven:sonar-maven-plugin:sonar

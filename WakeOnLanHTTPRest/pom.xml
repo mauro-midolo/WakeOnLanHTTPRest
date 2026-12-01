@@ -46,6 +46,7 @@
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jacoco-maven-plugin.version>0.8.14</jacoco-maven-plugin.version>
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
         <sonar.projectKey>mauro-midolo_WakeOnLanHTTPRest</sonar.projectKey>
         <sonar.organization>mauro-midolo</sonar.organization>
         <sonar.host.url>https://sonarcloud.io</sonar.host.url>
@@ -68,6 +69,15 @@
         <!-- Stable file name, so that startService.sh, the systemd unit and update_jar.sh
              do not need to be changed at every release. -->
         <finalName>${project.artifactId}</finalName>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>${sonar-maven-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
