@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
 @Service
@@ -21,14 +20,14 @@ public class NetworkManager implements Manager {
 
     private final NetworkRepository networkRepository;
     private final String defaultMacAddress;
-    private final byte[] passwordDigest;
+    private final byte[] securityPassword;
 
     public NetworkManager(NetworkRepository networkRepository,
                           @Value("${mac.address:}") String defaultMacAddress,
                           @Value("${security.password:}") String securityPassword) {
         this.networkRepository = networkRepository;
         this.defaultMacAddress = defaultMacAddress == null ? "" : defaultMacAddress.trim();
-        this.passwordDigest = isBlank(securityPassword) ? null : sha256(securityPassword);
+        this.securityPassword = isBlank(securityPassword) ? null : securityPassword.getBytes(StandardCharsets.UTF_8);
         logConfigurationProblems(securityPassword);
     }
 
@@ -66,15 +65,16 @@ public class NetworkManager implements Manager {
     }
 
     private boolean isPasswordValid(String password) {
-        if (passwordDigest == null || isBlank(password)) {
+        if (securityPassword == null || isBlank(password)) {
             return false;
         }
-        // Constant-time comparison of fixed-length digests: no timing information about the stored password
-        return MessageDigest.isEqual(passwordDigest, sha256(password));
+        // Constant-time comparison: the time spent depends only on the length of the first argument,
+        // the password of the request, so it reveals neither the content nor the length of the stored one
+        return MessageDigest.isEqual(password.getBytes(StandardCharsets.UTF_8), securityPassword);
     }
 
     private void logConfigurationProblems(String securityPassword) {
-        if (passwordDigest == null) {
+        if (this.securityPassword == null) {
             LOGGER.error("'security.password' is not set: every Wake-on-LAN request will be rejected");
         } else if (DEFAULT_PASSWORD.equals(securityPassword)) {
             LOGGER.warn("'security.password' is still the default one: change it in server.properties");
@@ -86,13 +86,5 @@ public class NetworkManager implements Manager {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
-    }
-
-    private static byte[] sha256(String value) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
     }
 }
