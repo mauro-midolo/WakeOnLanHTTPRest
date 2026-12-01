@@ -60,13 +60,7 @@ If the MAC address is malformed it returns `400 Bad Request` with `{"Status":"KO
 * Change the default password and make `server.properties` readable only by the user running the service (`chmod 600 server.properties`).
 * Wrong password attempts are logged.
 
-## Build from source
-```bash
-mvn -f WakeOnLanHTTPRest verify
-```
-The runnable jar (`WakeOnLanHTTPRest.jar`) and the distribution zip are created in `WakeOnLanHTTPRest/target/`.
-
-### Release
+## Release
 Releases are automatic: every push on `master` runs the build and all the tests and, only if they pass,
 publishes a new GitHub Release (tag `vX.Y.Z`) with the jar and the distribution zip.
 Other branches and pull requests only run the build and the tests.
