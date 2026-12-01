@@ -1,50 +1,77 @@
-# WindowsStartUp 
-[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=reliability_rating)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest) [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=security_rating)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=coverage)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest) [![Test & Release](https://github.com/mauro-midolo/WakeOnLanHTTPRest/actions/workflows/build.yml/badge.svg)](https://github.com/mauro-midolo/WakeOnLanHTTPRest/actions/workflows/build.yml)
+# WakeOnLanHTTPRest
+[![Build](https://github.com/mauro-midolo/WakeOnLanHTTPRest/actions/workflows/build.yml/badge.svg)](https://github.com/mauro-midolo/WakeOnLanHTTPRest/actions/workflows/build.yml) [![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=reliability_rating)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest) [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=security_rating)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=mauro-midolo_WakeOnLanHTTPRest&metric=coverage)](https://sonarcloud.io/dashboard?id=mauro-midolo_WakeOnLanHTTPRest)
 
-This project is available for startup any computer in the local network from a server such as a raspberry pi
+A small web service that starts up any computer of the local network using the Wake-on-LAN (WOL) protocol,
+from an always-on device such as a Raspberry Pi.
 
 ## Scenario
 ![scenario](https://cloud.githubusercontent.com/assets/10880247/19399841/bdd538ca-9253-11e6-8fc0-9f51d5abdb18.PNG)
 
+## Requirements
+* Java 17 or newer
+* The computer to wake up must have Wake-on-LAN enabled (BIOS/UEFI and network card settings)
+
 ## Installation
-*   Download [last version](https://github.com/mauro-midolo/WakeOnLanHTTPRest/releases/download/v1.1.0/WakeOnLanHTTPRest-1.1.0.zip)
+1. Download `WakeOnLanHTTPRest-<version>.zip` from the [latest release](https://github.com/mauro-midolo/WakeOnLanHTTPRest/releases/latest) and unzip it.
+2. Edit `server.properties` (see [Configuration](#configuration)): set at least `mac.address` and `security.password`.
+3. Start the service, either:
+   * as a **systemd service** (recommended): follow the instructions at the top of `wakeonlan.service`;
+   * or with the script: `./startService.sh start` (also `stop`, `restart`, `status`; the log is written to `WakeOnLanHTTPRest.log`).
+4. Check that the service is running: [http://localhost:8080/command/status](http://localhost:8080/command/status)
 
-*   edit _server.properties_ with your configuration 
-    *   change _mac.address_ with the computer's mac address that you want to start up
-    *   change _security.password_ with stronge password
-    
+To update an installation made with systemd to the latest release, run `sudo ./update_jar.sh [/opt/wol] [wakeonlan]`.
 
-*   add execution mode for startService.sh (chmod +x startService.sh)
+## Configuration
+The configuration is read from `server.properties` in the working directory of the process (the folder of the jar).
 
-*   execute startService.sh with start (./startService.sh start)
+| Property            | Default | Description                                                                                  |
+|---------------------|---------|----------------------------------------------------------------------------------------------|
+| `mac.address`       |         | MAC address of the computer started by `/command/start/{password}` (`00:11:22:33:44:55` or `00-11-22-33-44-55`) |
+| `security.password` |         | Password required by the start endpoints. **If it is empty every start request is rejected.** |
+| `server.port`       | `8080`  | HTTP port                                                                                    |
+| `wol.port`          | `9`     | UDP port of the magic packet                                                                 |
 
-*   check if server is start up
-    *   with browser go [http://localhost:8080/command/status](http://localhost:8080/command/status)
+Every property can also be set with an environment variable (e.g. `SECURITY_PASSWORD`, `MAC_ADDRESS`, `SERVER_PORT`)
+or a command line argument (e.g. `java -jar WakeOnLanHTTPRest.jar --server.port=9090`).
+
+The magic packet is sent to the broadcast address of every active network interface of the server.
 
 ## HTTP REST API
-### Check Status
-Use it to checking if application is started
-Available on: GET /command/status
-Returns a json value as follow:
-_{"Status":"OK"}_
 
-### Startup a network pc, reading mac address from configuration file
-Use it to starting the computer in network lan set into config file, using Wake On Lan (WOL) protocol
-Available on: GET /command/start/{passoword}
+### Check status
+`GET /command/status`
 
-For security reasons, it returns always a json value as follow:
-_{"Status":"OK"}_
+Returns `{"Status":"OK"}` when the application is running.
 
-### Startup a network pc, specifying mac address 
-Use it to starting any computer in network lan, using Wake On Lan (WOL) protocol
-Available on: GET /command/start/{passoword}/{mac-address}
+### Start up the computer set in the configuration file
+`GET /command/start/{password}`
 
-For security reasons, it returns always a json value as follow:
-_{"Status":"OK"}_
+For security reasons it always returns `{"Status":"OK"}`, even when the password is wrong.
+
+### Start up any computer, specifying its MAC address
+`GET /command/start/{password}/{mac-address}`
+
+For security reasons it always returns `{"Status":"OK"}`, even when the password is wrong.
+If the MAC address is malformed it returns `400 Bad Request` with `{"Status":"KO","Error":"Invalid MAC address"}`.
+
+## Security notes
+* The password is part of the URL: do not expose the service directly on the Internet.
+  If you need remote access, use a VPN or a reverse proxy with HTTPS and authentication.
+* Change the default password and make `server.properties` readable only by the user running the service (`chmod 600 server.properties`).
+* Wrong password attempts are logged.
+
+## Build from source
+```bash
+mvn -f WakeOnLanHTTPRest verify
+```
+The runnable jar (`WakeOnLanHTTPRest.jar`) and the distribution zip are created in `WakeOnLanHTTPRest/target/`.
+
+### Release
+Push a tag `vX.Y.Z`: the GitHub Actions workflow builds the project with version `X.Y.Z` and publishes a GitHub Release
+with the jar and the distribution zip.
 
 ## Support the project with a donation
-This project is open source and free, but if you want to support us and help us continue to maintain and improve it, you can make a donation through PayPal. 
+This project is open source and free, but if you want to support us and help us continue to maintain and improve it, you can make a donation through PayPal.
 Any contribution, no matter how small, is greatly appreciated and will help us keep the project active and healthy. Thank you for your support!
 
 [![Donate](https://img.shields.io/static/v1?label=PayPal&message=Buy%20Me%20a%20Coffee&color=green&logo=PayPal)](https://paypal.me/mauromi?country.x=IT&locale.x=it_IT)
-
